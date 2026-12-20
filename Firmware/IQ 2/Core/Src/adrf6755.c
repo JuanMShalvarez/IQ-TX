@@ -3,7 +3,7 @@
 
 extern I2C_HandleTypeDef hi2c2;
 
-#define ADRF6755_PFD_MHZ       	(79.9952/2.0)
+#define ADRF6755_PFD_MHZ       	(79.9947/2.0)
 #define ADRF6755_FRAC_MOD       33554432.0      /* 2^25 */
 
 /* Error indication: change this one line if blinkProgramLed() has another signature */

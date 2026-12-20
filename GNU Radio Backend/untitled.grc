@@ -33,6 +33,48 @@ options:
     state: enabled
 
 blocks:
+- name: Att
+  id: variable_qtgui_range
+  parameters:
+    comment: ''
+    gui_hint: ''
+    label: BeeSDR Attenuation(dB)
+    min_len: '200'
+    orient: QtCore.Qt.Horizontal
+    rangeType: int
+    start: '0'
+    step: '1'
+    stop: '47'
+    value: '20'
+    widget: eng
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [984, 60.0]
+    rotation: 0
+    state: enabled
+- name: F
+  id: variable_qtgui_range
+  parameters:
+    comment: ''
+    gui_hint: ''
+    label: BeeSDR Frequency(MHz)
+    min_len: '200'
+    orient: QtCore.Qt.Horizontal
+    rangeType: float
+    start: '100.0'
+    step: '0.1'
+    stop: '2400.0'
+    value: '866.5'
+    widget: eng
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [808, 60.0]
+    rotation: 0
+    state: enabled
 - name: samp_rate
   id: variable
   parameters:
@@ -52,20 +94,43 @@ blocks:
     alias: ''
     amp: '1'
     comment: ''
-    freq: '100000'
+    freq: '10000'
     maxoutbuf: '0'
     minoutbuf: '0'
     offset: '0'
     phase: '0'
     samp_rate: samp_rate
     showports: 'False'
-    type: complex
+    type: float
     waveform: analog.GR_COS_WAVE
   states:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [840, 128.0]
+    coordinate: [864, 212.0]
+    rotation: 0
+    state: disabled
+- name: analog_sig_source_x_0_0
+  id: analog_sig_source_x
+  parameters:
+    affinity: ''
+    alias: ''
+    amp: '1'
+    comment: ''
+    freq: '20000'
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    offset: '0'
+    phase: '0'
+    samp_rate: samp_rate
+    showports: 'False'
+    type: float
+    waveform: analog.GR_COS_WAVE
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [864, 452.0]
     rotation: 0
     state: disabled
 - name: audio_source_0
@@ -74,7 +139,7 @@ blocks:
     affinity: ''
     alias: ''
     comment: ''
-    device_name: ''
+    device_name: Microphone
     maxoutbuf: '0'
     minoutbuf: '0'
     num_outputs: '1'
@@ -84,7 +149,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [176, 360.0]
+    coordinate: [240, 364.0]
     rotation: 0
     state: enabled
 - name: blocks_float_to_complex_0
@@ -100,7 +165,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [840, 352.0]
+    coordinate: [896, 360.0]
     rotation: 0
     state: enabled
 - name: blocks_multiply_const_vxx_0
@@ -109,7 +174,7 @@ blocks:
     affinity: ''
     alias: ''
     comment: ''
-    const: '20'
+    const: '1'
     maxoutbuf: '0'
     minoutbuf: '0'
     type: float
@@ -118,37 +183,165 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [624, 360.0]
+    coordinate: [680, 372.0]
     rotation: 0
     state: enabled
+- name: blocks_null_sink_0
+  id: blocks_null_sink
+  parameters:
+    affinity: ''
+    alias: ''
+    bus_structure_sink: '[[0,],]'
+    comment: ''
+    num_inputs: '1'
+    type: complex
+    vlen: '1'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [1104, 328.0]
+    rotation: 0
+    state: disabled
 - name: epy_block_0
   id: epy_block
   parameters:
     _source_code: "import numpy as np\nfrom gnuradio import gr\nimport serial\n\n\n\
-      class blk(gr.sync_block):\n    def __init__(self):\n        gr.sync_block.__init__(self,\
-      \ name='BeeSDR',\n                               in_sig=[np.complex64], out_sig=None)\n\
-      \        self.port = 'COM3'\n        self.ser = None\n\n    def start(self):\n\
+      class blk(gr.sync_block):\n    def __init__(self, freq_mhz=866.5, att_db=0):\n\
+      \        gr.sync_block.__init__(self, name='BeeSDR',\n                     \
+      \          in_sig=[np.complex64], out_sig=None)\n        self.port = 'COM3'\n\
+      \        self.ser = None\n        self.freq_mhz = freq_mhz      # attribute\
+      \ names must match the argument names\n        self.att_db = att_db\n      \
+      \  self._sent_freq = None\n        self._sent_att = None\n\n    def start(self):\n\
       \        self.ser = serial.Serial(self.port)\n        self.ser.reset_output_buffer()\n\
-      \        return True\n\n    def work(self, input_items, output_items):\n   \
-      \     x = input_items[0]\n        buf = np.empty(2 * len(x), np.uint8)\n   \
-      \     buf[0::2] = (64 + 63 * np.clip(x.real, -1, 1)).astype(np.uint8)  # I ->\
-      \ DAC1 OUT1\n        buf[1::2] = (64 + 63 * np.clip(x.imag, -1, 1)).astype(np.uint8)\
-      \  # Q -> DAC1 OUT2\n        self.ser.write(buf.tobytes())\n        return len(x)\n\
-      \n    def stop(self):\n        if self.ser:\n            self.ser.close()\n\
-      \            self.ser = None\n        return True"
+      \        self._sent_freq = None        # force a send after (re)start\n    \
+      \    self._sent_att = None\n        return True\n\n    def work(self, input_items,\
+      \ output_items):\n        x = input_items[0]\n\n        # command frames go\
+      \ out only when a value changed, always before the sample buffer\n        f\
+      \ = self.freq_mhz\n        if f != self._sent_freq:\n            w = int(round(f\
+      \ * 10))                                   # 0.1 MHz steps\n            self.ser.write(bytes([0x80,\
+      \ 0x80, (w >> 8) & 0xFF, w & 0xFF]))\n            self._sent_freq = f\n\n  \
+      \      a = int(self.att_db)\n        if a != self._sent_att:\n            self.ser.write(bytes([0xF0,\
+      \ 0xF0, 0x00, a & 0xFF]))\n            self._sent_att = a\n\n        i7 = np.rint(64\
+      \ + 63 * np.clip(x.real, -1, 1)).astype(np.uint8)   # 0..127\n        q7 = np.rint(64\
+      \ + 63 * np.clip(x.imag, -1, 1)).astype(np.uint8)   # 0..127\n        buf =\
+      \ np.empty(2 * len(x), np.uint8)\n        buf[0::2] = i7            # I: MSB\
+      \ = 0\n        buf[1::2] = q7 | 0x80     # Q: MSB = 1\n        self.ser.write(buf.tobytes())\n\
+      \        return len(x)\n\n    def stop(self):\n        if self.ser:\n      \
+      \      self.ser.close()\n            self.ser = None\n        return True"
     affinity: ''
     alias: ''
+    att_db: Att
     comment: ''
+    freq_mhz: F
     maxoutbuf: '0'
     minoutbuf: '0'
   states:
-    _io_cache: ('BeeSDR', 'blk', [], [('0', 'complex', 1)], [], '', [])
+    _io_cache: ('BeeSDR', 'blk', [('freq_mhz', '866.5'), ('att_db', '0')], [('0',
+      'complex', 1)], [], '', ['att_db', 'freq_mhz'])
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [1112, 368.0]
+    coordinate: [1104, 364.0]
     rotation: 0
     state: enabled
+- name: qtgui_time_sink_x_0
+  id: qtgui_time_sink_x
+  parameters:
+    affinity: ''
+    alias: ''
+    alpha1: '1.0'
+    alpha10: '1.0'
+    alpha2: '1.0'
+    alpha3: '1.0'
+    alpha4: '1.0'
+    alpha5: '1.0'
+    alpha6: '1.0'
+    alpha7: '1.0'
+    alpha8: '1.0'
+    alpha9: '1.0'
+    autoscale: 'False'
+    axislabels: 'True'
+    color1: blue
+    color10: dark blue
+    color2: red
+    color3: green
+    color4: black
+    color5: cyan
+    color6: magenta
+    color7: yellow
+    color8: dark red
+    color9: dark green
+    comment: ''
+    ctrlpanel: 'False'
+    entags: 'True'
+    grid: 'False'
+    gui_hint: ''
+    label1: Signal 1
+    label10: Signal 10
+    label2: Signal 2
+    label3: Signal 3
+    label4: Signal 4
+    label5: Signal 5
+    label6: Signal 6
+    label7: Signal 7
+    label8: Signal 8
+    label9: Signal 9
+    legend: 'True'
+    marker1: '-1'
+    marker10: '-1'
+    marker2: '-1'
+    marker3: '-1'
+    marker4: '-1'
+    marker5: '-1'
+    marker6: '-1'
+    marker7: '-1'
+    marker8: '-1'
+    marker9: '-1'
+    name: '""'
+    nconnections: '1'
+    size: '1024'
+    srate: samp_rate
+    stemplot: 'False'
+    style1: '1'
+    style10: '1'
+    style2: '1'
+    style3: '1'
+    style4: '1'
+    style5: '1'
+    style6: '1'
+    style7: '1'
+    style8: '1'
+    style9: '1'
+    tr_chan: '0'
+    tr_delay: '0'
+    tr_level: '0.0'
+    tr_mode: qtgui.TRIG_MODE_FREE
+    tr_slope: qtgui.TRIG_SLOPE_POS
+    tr_tag: '""'
+    type: float
+    update_time: '0.10'
+    width1: '1'
+    width10: '1'
+    width2: '1'
+    width3: '1'
+    width4: '1'
+    width5: '1'
+    width6: '1'
+    width7: '1'
+    width8: '1'
+    width9: '1'
+    ylabel: Amplitude
+    ymax: '1'
+    ymin: '-1'
+    yunit: '""'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [680, 276.0]
+    rotation: 0
+    state: disabled
 - name: rational_resampler_xxx_0
   id: rational_resampler_xxx
   parameters:
@@ -166,17 +359,20 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [400, 332.0]
+    coordinate: [456, 348.0]
     rotation: 0
     state: enabled
 
 connections:
-- [analog_sig_source_x_0, '0', epy_block_0, '0']
+- [analog_sig_source_x_0, '0', blocks_float_to_complex_0, '0']
+- [analog_sig_source_x_0_0, '0', blocks_float_to_complex_0, '1']
 - [audio_source_0, '0', rational_resampler_xxx_0, '0']
+- [blocks_float_to_complex_0, '0', blocks_null_sink_0, '0']
 - [blocks_float_to_complex_0, '0', epy_block_0, '0']
 - [blocks_multiply_const_vxx_0, '0', blocks_float_to_complex_0, '0']
 - [blocks_multiply_const_vxx_0, '0', blocks_float_to_complex_0, '1']
 - [rational_resampler_xxx_0, '0', blocks_multiply_const_vxx_0, '0']
+- [rational_resampler_xxx_0, '0', qtgui_time_sink_x_0, '0']
 
 metadata:
   file_format: 1

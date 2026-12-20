@@ -10,10 +10,12 @@
 
 from PyQt5 import Qt
 from gnuradio import qtgui
+from PyQt5 import QtCore
 from gnuradio import audio
 from gnuradio import blocks
-from gnuradio import gr
+from gnuradio import filter
 from gnuradio.filter import firdes
+from gnuradio import gr
 from gnuradio.fft import window
 import sys
 import signal
@@ -63,24 +65,38 @@ class untitled(gr.top_block, Qt.QWidget):
         # Variables
         ##################################################
         self.samp_rate = samp_rate = 200000
+        self.F = F = 866.5
+        self.Att = Att = 20
 
         ##################################################
         # Blocks
         ##################################################
 
-        self.epy_block_0 = epy_block_0.blk()
-        self.blocks_multiply_const_vxx_0 = blocks.multiply_const_ff(20)
+        self._F_range = qtgui.Range(100.0, 2400.0, 0.1, 866.5, 200)
+        self._F_win = qtgui.RangeWidget(self._F_range, self.set_F, "BeeSDR Frequency(MHz)", "eng", float, QtCore.Qt.Horizontal)
+        self.top_layout.addWidget(self._F_win)
+        self._Att_range = qtgui.Range(0, 47, 1, 20, 200)
+        self._Att_win = qtgui.RangeWidget(self._Att_range, self.set_Att, "BeeSDR Attenuation(dB)", "eng", int, QtCore.Qt.Horizontal)
+        self.top_layout.addWidget(self._Att_win)
+        self.rational_resampler_xxx_0 = filter.rational_resampler_fff(
+                interpolation=200,
+                decimation=192,
+                taps=[],
+                fractional_bw=0)
+        self.epy_block_0 = epy_block_0.blk(freq_mhz=F, att_db=Att)
+        self.blocks_multiply_const_vxx_0 = blocks.multiply_const_ff(1)
         self.blocks_float_to_complex_0 = blocks.float_to_complex(1)
-        self.audio_source_0 = audio.source(192000, '', True)
+        self.audio_source_0 = audio.source(192000, 'Microphone', True)
 
 
         ##################################################
         # Connections
         ##################################################
-        self.connect((self.audio_source_0, 0), (self.blocks_multiply_const_vxx_0, 0))
+        self.connect((self.audio_source_0, 0), (self.rational_resampler_xxx_0, 0))
         self.connect((self.blocks_float_to_complex_0, 0), (self.epy_block_0, 0))
-        self.connect((self.blocks_multiply_const_vxx_0, 0), (self.blocks_float_to_complex_0, 1))
         self.connect((self.blocks_multiply_const_vxx_0, 0), (self.blocks_float_to_complex_0, 0))
+        self.connect((self.blocks_multiply_const_vxx_0, 0), (self.blocks_float_to_complex_0, 1))
+        self.connect((self.rational_resampler_xxx_0, 0), (self.blocks_multiply_const_vxx_0, 0))
 
 
     def closeEvent(self, event):
@@ -96,6 +112,20 @@ class untitled(gr.top_block, Qt.QWidget):
 
     def set_samp_rate(self, samp_rate):
         self.samp_rate = samp_rate
+
+    def get_F(self):
+        return self.F
+
+    def set_F(self, F):
+        self.F = F
+        self.epy_block_0.freq_mhz = self.F
+
+    def get_Att(self):
+        return self.Att
+
+    def set_Att(self, Att):
+        self.Att = Att
+        self.epy_block_0.att_db = self.Att
 
 
 
